@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Attendance Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fafafa;
+      --card: #ffffff;
+      --line: #ececef;
+      --line-strong: #dcdce2;
+      --text: #18181b;
+      --muted: #71717a;
+      --faint: #a1a1aa;
+      --accent: #4f46e5;
+      --accent-soft: #eef0ff;
+      --good: #15803d;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif; font-weight: 400; font-size: 14px;
+      background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 28px 72px; }
+
+    /* ---------- Header ---------- */
+    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
+    .eyebrow { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; }
+    h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+    .term-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+    .term-meta b { color: var(--text); font-weight: 500; }
+
+    /* ---------- Controls ---------- */
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 24px;
+    }
+    select, input {
+      font: inherit; font-size: 13px; color: var(--text);
+      height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .btn {
+      font: inherit; font-size: 13px; height: 34px; padding: 0 12px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--line-strong); background: #fff; color: var(--text); white-space: nowrap;
+    }
+    .btn:hover { background: #f4f4f5; }
+    .btn.primary { background: var(--text); border-color: var(--text); color: #fff; }
+    .btn.primary:hover { background: #2e2e33; }
+    .btn.link { border: none; background: none; color: var(--muted); padding: 0 6px; }
+    .btn.link:hover { color: var(--text); background: none; }
+    .divider { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+    .spacer { flex: 1; }
+    .add-student { display: flex; gap: 8px; }
+    .add-student input { width: 200px; }
+
+    /* ---------- Stats ---------- */
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin-bottom: 24px; }
+    .stat { padding: 16px 20px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: none; }
+    .stat small { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat span { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+
+    /* ---------- Table ---------- */
+    .table-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    thead th { font-size: 11px; font-weight: 500; color: var(--muted); background: #fcfcfd; vertical-align: bottom; }
+    thead th .date { display: block; font-weight: 400; color: var(--faint); margin-top: 2px; }
+    th.name, td.name { text-align: left; padding-left: 18px; position: sticky; left: 0; background: inherit; min-width: 170px; z-index: 1; }
+    tbody tr { background: #fff; }
+    tbody tr:hover { background: #fcfcfd; }
+    tbody tr:last-child td { border-bottom: none; }
+    tr.held-row td { background: #fcfcfd; font-size: 12px; color: var(--muted); }
+    tr.total-row td { background: #fcfcfd; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line-strong); }
+    td.off { background: repeating-linear-gradient(135deg, #fafafa, #fafafa 4px, #f3f3f5 4px, #f3f3f5 8px); }
+    td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
+    th.sep, td.sep { border-left: 1px solid var(--line); }
+    input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none; width: 16px; height: 16px; padding: 0;
+      border: 1px solid var(--line-strong); border-radius: 4px; cursor: pointer; vertical-align: middle;
+      display: inline-grid; place-items: center; transition: background .12s, border-color .12s;
+    }
+    input[type="checkbox"]:hover { border-color: var(--accent); }
+    input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+    input[type="checkbox"]:checked::after {
+      content: ''; width: 4px; height: 8px; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-1px, -1px);
+    }
+    .pill { display: inline-block; min-width: 42px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+    .pill.good { background: #ecfdf3; color: var(--good); }
+    .pill.bad { background: #fef2f2; color: var(--bad); }
+    .remove { border: none; background: none; color: var(--faint); cursor: pointer; font-size: 13px; padding: 2px 6px; visibility: hidden; }
+    tr:hover .remove { visibility: visible; }
+    .remove:hover { color: var(--bad); }
+    .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+    .hint { font-size: 12px; color: var(--faint); margin-top: 14px; line-height: 1.6; }
+
+    /* ---------- Modal ---------- */
+    .overlay { position: fixed; inset: 0; background: rgba(24,24,27,0.35); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
+    .overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 12px; width: 100%; max-width: 440px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+    .modal h2 { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+    .modal p.desc { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .form-grid label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .form-grid input, .form-grid select { width: 100%; }
+    .modal .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+    .modal .actions .right { display: flex; gap: 8px; }
+    .field-note { font-size: 11px; color: var(--faint); margin-top: 4px; }
+
+    @media (max-width: 720px) {
+      .add-student input { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="top">
+    <div>
+      <div class="eyebrow">Attendance</div>
+      <h1 id="classTitle">Attendance Tracker</h1>
+      <div class="term-meta" id="termMeta"></div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" onclick="exportData()">Download backup</button>
+      <button class="btn" onclick="document.getElementById('importFile').click()">Load backup</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <select id="termSelect" aria-label="Term"></select>
+    <button class="btn link" onclick="openTermModal(true)">Edit term</button>
+    <button class="btn" onclick="openTermModal(false)">New term</button>
+    <span class="divider"></span>
+    <select id="classSelect" aria-label="Class"></select>
+    <button class="btn" onclick="openClassModal()">New class</button>
+    <span class="spacer"></span>
+    <div class="add-student">
+      <input type="text" id="studentName" placeholder="Student name" onkeydown="if(event.key==='Enter') addStudent()">
+      <button class="btn primary" onclick="addStudent()">Add student</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="table-card" id="tableCard"></div>
+  <p class="hint">
+    Tick <b>Class ran</b> for each week the class went ahead. Students only count as absent in weeks the class ran.<br>
+    Data is saved in this browser. Download a backup regularly so nothing is lost.
+  </p>
+</div>
+
+<!-- Term modal -->
+<div class="overlay" id="termModal">
+  <div class="modal">
+    <h2 id="termModalTitle">New term</h2>
+    <p class="desc">Set the term dates. The number of weeks is worked out for you, but you can change it.</p>
+    <div class="form-grid">
+      <div>
+        <label for="fTerm">Term</label>
+        <select id="fTerm">
+          <option>Term 1</option><option>Term 2</option><option>Term 3</option><option>Term 4</option>
+          <option>Holiday program</option>
+        </select>
+      </div>
+      <div>
+        <label for="fYear">Year</label>
+        <input type="number" id="fYear" min="2020" max="2100">
+      </div>
+      <div>
+        <label for="fStart">Start date</label>
+        <input type="date" id="fStart" onchange="autoWeeks()">
+      </div>
+      <div>
+        <label for="fEnd">End date</label>
+        <input type="date" id="fEnd" onchange="autoWeeks()">
+      </div>
+      <div class="full">
+        <label for="fWeeks">Number of weeks</label>
+        <input type="number" id="fWeeks" min="1" max="52">
+        <div class="field-note" id="weeksNote"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn link" id="deleteTermBtn" onclick="deleteTerm()" style="color:var(--bad)">Delete term</button>
+      <div class="right">
+        <button class="btn" onclick="closeModal('termModal')">Cancel</button>
+        <button class="btn primary" onclick="saveTerm()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Class modal -->
+<div class="overlay" id="classModal">
+  <div class="modal">
+    <h2>New class</h2>
+    <p class="desc">Add a class to the selected term.</p>
+    <div class="form-grid">
+      <div class="full">
+        <label for="fClassName">Class name</label>
+        <input type="text" id="fClassName" placeholder="e.g. Hip Hop Juniors">
+      </div>
+      <div>
+        <label for="fClassDay">Day</label>
+        <select id="fClassDay">
+          <option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option>
+          <option>Friday</option><option>Saturday</option><option>Sunday</option>
+        </select>
+      </div>
+      <div>
+        <label for="fClassTime">Time</label>
+        <input type="time" id="fClassTime" value="16:00">
+      </div>
+      <div class="full">
+        <label for="fCopyFrom">Copy students from</label>
+        <select id="fCopyFrom"></select>
+      </div>
+    </div>
+    <div class="actions">
+      <span></span>
+      <div class="right">
+        <button class="btn" onclick="closeModal('classModal')">Cancel</button>
+        <button class="btn primary" onclick="saveClass()">Add class</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   DATA
+   Saved in the browser's localStorage.
+
+   data = {
+     terms: [
+       { id, term: 'Term 1', year: 2027, start: '2027-02-01', end: '2027-04-09', weeks: 10,
+         classes: [
+           { id, name, day, time,
+             held: { 1: true, ... },                          // weeks the class ran
+             students: [ { id, name } ],
+             attendance: { studentId: { 1: true, ... } }      // weeks each student came
+           }
+         ]
+       }
+     ]
+   }
+   ========================================================= */
+
+const STORAGE_KEY = 'attendance-tracker-v2';
+let data = loadData();
+let currentTermId = data.terms[0]?.id;
+let currentClassId = data.terms[0]?.classes[0]?.id;
+let editingTerm = false;
+
+function makeId() { return Math.random().toString(36).slice(2, 9); }
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  // Example data for the first visit
+  const t = { id: makeId(), term: 'Term 1', year: 2027, start: '2027-02-01', end: '2027-04-09', weeks: 10, classes: [] };
+  const c = { id: makeId(), name: 'Hip Hop Juniors', day: 'Monday', time: '16:00', held: { 1: true, 2: true, 3: true }, students: [], attendance: {} };
+  ['Ava Nguyen', 'Liam Patel', 'Mia Chen', 'Noah Smith'].forEach(n => c.students.push({ id: makeId(), name: n }));
+  c.attendance[c.students[0].id] = { 1: true, 2: true, 3: true };
+  c.attendance[c.students[1].id] = { 1: true, 3: true };
+  c.attendance[c.students[2].id] = { 2: true, 3: true };
+  c.attendance[c.students[3].id] = { 1: true };
+  t.classes.push(c);
+  return { terms: [t] };
+}
+
+function saveData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+const currentTerm = () => data.terms.find(t => t.id === currentTermId);
+const currentClass = () => currentTerm()?.classes.find(c => c.id === currentClassId);
+const termLabel = t => `${t.term} ${t.year}`;
+
+/* =========================================================
+   DATES
+   ========================================================= */
+
+function parseDate(str) { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); }
+function fmt(date, withYear) {
+  return date.toLocaleDateString('en-AU', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+}
+function weekStart(term, w) {
+  if (!term.start) return null;
+  const d = parseDate(term.start);
+  d.setDate(d.getDate() + (w - 1) * 7);
+  return d;
+}
+function weeksBetween(start, end) {
+  const days = Math.round((parseDate(end) - parseDate(start)) / 86400000) + 1;
+  return Math.max(1, Math.ceil(days / 7));
+}
+
+/* =========================================================
+   MODALS
+   ========================================================= */
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.overlay').forEach(o => o.classList.remove('open')); });
+
+function openTermModal(edit) {
+  editingTerm = edit && !!currentTerm();
+  const t = editingTerm ? currentTerm() : null;
+  document.getElementById('termModalTitle').textContent = editingTerm ? 'Edit term' : 'New term';
+  document.getElementById('deleteTermBtn').style.visibility = editingTerm ? 'visible' : 'hidden';
+  document.getElementById('fTerm').value = t?.term || 'Term 1';
+  document.getElementById('fYear').value = t?.year || new Date().getFullYear();
+  document.getElementById('fStart').value = t?.start || '';
+  document.getElementById('fEnd').value = t?.end || '';
+  document.getElementById('fWeeks').value = t?.weeks || 10;
+  autoWeeks(true);
+  openModal('termModal');
+}
+
+function autoWeeks(keepValue) {
+  const s = document.getElementById('fStart').value, e = document.getElementById('fEnd').value;
+  const note = document.getElementById('weeksNote');
+  if (s && e && parseDate(e) >= parseDate(s)) {
+    const w = weeksBetween(s, e);
+    if (!keepValue) document.getElementById('fWeeks').value = w;
+    note.textContent = `${fmt(parseDate(s), true)} – ${fmt(parseDate(e), true)} is ${w} week${w === 1 ? '' : 's'}.`;
+  } else if (s && e) {
+    note.textContent = 'End date is before the start date.';
+  } else {
+    note.textContent = '';
+  }
+}
+
+function saveTerm() {
+  const term = document.getElementById('fTerm').value;
+  const year = parseInt(document.getElementById('fYear').value, 10);
+  const start = document.getElementById('fStart').value;
+  const end = document.getElementById('fEnd').value;
+  const weeks = parseInt(document.getElementById('fWeeks').value, 10);
+  if (!year || !weeks || weeks < 1) return alert('Please enter a year and number of weeks.');
+  if (start && end && parseDate(end) < parseDate(start)) return alert('End date must be after the start date.');
+
+  if (editingTerm) {
+    Object.assign(currentTerm(), { term, year, start, end, weeks });
+  } else {
+    const t = { id: makeId(), term, year, start, end, weeks, classes: [] };
+    data.terms.push(t);
+    currentTermId = t.id;
+    currentClassId = undefined;
+  }
+  saveData(); closeModal('termModal'); render();
+}
+
+function deleteTerm() {
+  const t = currentTerm();
+  if (!confirm(`Delete ${termLabel(t)} and all its attendance? This can't be undone.`)) return;
+  data.terms = data.terms.filter(x => x.id !== t.id);
+  currentTermId = data.terms[0]?.id;
+  currentClassId = data.terms[0]?.classes[0]?.id;
+  saveData(); closeModal('termModal'); render();
+}
+
+function openClassModal() {
+  if (!currentTerm()) return openTermModal(false);
+  document.getElementById('fClassName').value = '';
+  // Offer to copy students from any existing class (any term)
+  const opts = ['<option value="">Don\'t copy (start empty)</option>'];
+  data.terms.forEach(t => t.classes.forEach(c => opts.push(`<option value="${t.id}|${c.id}">${escapeHtml(c.name)} · ${escapeHtml(termLabel(t))}</option>`)));
+  document.getElementById('fCopyFrom').innerHTML = opts.join('');
+  openModal('classModal');
+  setTimeout(() => document.getElementById('fClassName').focus(), 50);
+}
+
+function saveClass() {
+  const name = document.getElementById('fClassName').value.trim();
+  if (!name) return alert('Please enter a class name.');
+  const cls = {
+    id: makeId(), name,
+    day: document.getElementById('fClassDay').value,
+    time: document.getElementById('fClassTime').value,
+    held: {}, students: [], attendance: {}
+  };
+  const copy = document.getElementById('fCopyFrom').value;
+  if (copy) {
+    const [tId, cId] = copy.split('|');
+    const src = data.terms.find(t => t.id === tId).classes.find(c => c.id === cId);
+    cls.students = src.students.map(s => ({ id: makeId(), name: s.name }));
+  }
+  currentTerm().classes.push(cls);
+  currentClassId = cls.id;
+  saveData(); closeModal('classModal'); render();
+}
+
+/* =========================================================
+   STUDENTS + TICKS
+   ========================================================= */
+
+function addStudent() {
+  const input = document.getElementById('studentName');
+  const name = input.value.trim();
+  const cls = currentClass();
+  if (!cls) return alert('Add a class first.');
+  if (!name) return;
+  cls.students.push({ id: makeId(), name });
+  input.value = '';
+  saveData(); render();
+  input.focus();
+}
+
+function removeStudent(id) {
+  const cls = currentClass();
+  const s = cls.students.find(s => s.id === id);
+  if (!confirm(`Remove ${s.name} from this class?`)) return;
+  cls.students = cls.students.filter(s => s.id !== id);
+  delete cls.attendance[id];
+  saveData(); render();
+}
+
+function toggleHeld(w) {
+  const cls = currentClass();
+  cls.held[w] = !cls.held[w];
+  saveData(); render();
+}
+
+function toggleAttendance(id, w) {
+  const cls = currentClass();
+  cls.attendance[id] = cls.attendance[id] || {};
+  cls.attendance[id][w] = !cls.attendance[id][w];
+  saveData(); render();
+}
+
+/* =========================================================
+   MATHS
+   ========================================================= */
+
+function heldWeeks(cls, weeks) {
+  const list = [];
+  for (let w = 1; w <= weeks; w++) if (cls.held[w]) list.push(w);
+  return list;
+}
+
+function studentStats(cls, id, held) {
+  const a = cls.attendance[id] || {};
+  const attended = held.filter(w => a[w]).length;
+  return { attended, missed: held.length - attended, pct: held.length ? Math.round(attended / held.length * 100) : null };
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+
+function render() {
+  const term = currentTerm();
+
+  // Term dropdown
+  const termSelect = document.getElementById('termSelect');
+  termSelect.innerHTML = data.terms.length
+    ? data.terms.map(t => `<option value="${t.id}" ${t.id === currentTermId ? 'selected' : ''}>${escapeHtml(termLabel(t))}</option>`).join('')
+    : '<option>No terms yet</option>';
+  termSelect.onchange = e => { currentTermId = e.target.value; currentClassId = currentTerm().classes[0]?.id; render(); };
+
+  // Class dropdown
+  const classSelect = document.getElementById('classSelect');
+  classSelect.innerHTML = term?.classes.length
+    ? term.classes.map(c => `<option value="${c.id}" ${c.id === currentClassId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')
+    : '<option>No classes yet</option>';
+  classSelect.onchange = e => { currentClassId = e.target.value; render(); };
+
+  // Header: term details
+  const meta = document.getElementById('termMeta');
+  if (term) {
+    const dates = term.start && term.end ? `${fmt(parseDate(term.start), true)} – ${fmt(parseDate(term.end), true)}` : 'Dates not set';
+    meta.innerHTML = `<span><b>${escapeHtml(termLabel(term))}</b></span><span>${dates}</span><span>${term.weeks} weeks</span>`;
+  } else {
+    meta.innerHTML = '<span>Create a term to get started.</span>';
+  }
+
+  const cls = currentClass();
+  const title = document.getElementById('classTitle');
+  const statsEl = document.getElementById('stats');
+  const tableCard = document.getElementById('tableCard');
+
+  if (!cls) {
+    title.textContent = term ? 'No class selected' : 'Attendance Tracker';
+    statsEl.innerHTML = '';
+    statsEl.style.display = 'none';
+    tableCard.innerHTML = `<div class="empty">${term ? 'Add a class to this term to start tracking.' : 'Create a term to get started.'}</div>`;
+    return;
+  }
+  statsEl.style.display = '';
+
+  const when = [cls.day, cls.time && formatTime(cls.time)].filter(Boolean).join(' · ');
+  title.innerHTML = `${escapeHtml(cls.name)}${when ? ` <span style="color:var(--faint); font-weight:400;">— ${escapeHtml(when)}</span>` : ''}`;
+
+  const weeks = term.weeks;
+  const held = heldWeeks(cls, weeks);
+
+  // Stats
+  let present = 0, missed = 0;
+  cls.students.forEach(s => { const st = studentStats(cls, s.id, held); present += st.attended; missed += st.missed; });
+  const possible = held.length * cls.students.length;
+  const avg = possible ? Math.round(present / possible * 100) : null;
+  statsEl.innerHTML = `
+    <div class="stat"><small>Students</small><span>${cls.students.length}</span></div>
+    <div class="stat"><small>Classes run</small><span>${held.length}<span style="color:var(--faint); font-size:15px;"> / ${weeks}</span></span></div>
+  `;
+
+  // Table header
+  let html = '<table><thead><tr><th class="name">Student</th>';
+  for (let w = 1; w <= weeks; w++) {
+    const d = weekStart(term, w);
+    html += `<th>Wk ${w}${d ? `<span class="date">${fmt(d)}</span>` : ''}</th>`;
+  }
+  html += '<th class="sep">Attended</th><th>Missed</th><th>Rate</th><th></th></tr></thead><tbody>';
+
+  // Class ran row
+  html += '<tr class="held-row"><td class="name">Class ran</td>';
+  for (let w = 1; w <= weeks; w++) html += `<td><input type="checkbox" aria-label="Class ran week ${w}" ${cls.held[w] ? 'checked' : ''} onchange="toggleHeld(${w})"></td>`;
+  html += '<td class="sep" colspan="4"></td></tr>';
+
+  // Students
+  if (!cls.students.length) {
+    html += `<tr><td colspan="${weeks + 5}" class="empty">No students yet. Add one using the field above.</td></tr>`;
+  }
+  cls.students.forEach(s => {
+    const a = cls.attendance[s.id] || {};
+    const st = studentStats(cls, s.id, held);
+    html += `<tr><td class="name">${escapeHtml(s.name)}</td>`;
+    for (let w = 1; w <= weeks; w++) {
+      html += cls.held[w]
+        ? `<td><input type="checkbox" aria-label="${escapeHtml(s.name)} week ${w}" ${a[w] ? 'checked' : ''} onchange="toggleAttendance('${s.id}', ${w})"></td>`
+        : '<td class="off"></td>';
+    }
+    const pill = st.pct === null ? '<span style="color:var(--faint)">–</span>' : `<span class="pill ${st.pct >= 75 ? 'good' : 'bad'}">${st.pct}%</span>`;
+    html += `<td class="num sep">${st.attended}</td><td class="num">${st.missed}</td><td>${pill}</td>
+             <td><button class="remove" title="Remove student" onclick="removeStudent('${s.id}')">✕</button></td></tr>`;
+  });
+
+  // Totals per week
+  if (cls.students.length) {
+    html += '<tr class="total-row"><td class="name">Present / absent</td>';
+    for (let w = 1; w <= weeks; w++) {
+      if (!cls.held[w]) { html += '<td class="off"></td>'; continue; }
+      const p = cls.students.filter(s => cls.attendance[s.id]?.[w]).length;
+      html += `<td>${p} / ${cls.students.length - p}</td>`;
+    }
+    html += `<td class="num sep">${present}</td><td class="num">${missed}</td><td>${avg === null ? '–' : avg + '%'}</td><td></td></tr>`;
+  }
+
+  html += '</tbody></table>';
+  tableCard.innerHTML = html;
+}
+
+function formatTime(t) {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+/* =========================================================
+   BACKUP
+   ========================================================= */
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `attendance-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const loaded = JSON.parse(reader.result);
+      if (!Array.isArray(loaded.terms)) throw new Error();
+      data = loaded;
+      currentTermId = data.terms[0]?.id;
+      currentClassId = data.terms[0]?.classes[0]?.id;
+      saveData(); render();
+    } catch (e) { alert("That file doesn't look like an attendance backup."); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+render();
+</script>
+</body>
+</html>
